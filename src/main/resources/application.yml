@@ -68,3 +68,5 @@ app:
       transactions-create-dlq: payments-transactions-create-dlq
       transactions-update: payments-transactions-update
       transactions-update-dlq: payments-transactions-update-dlq
+      # Purchase attempts waiting for the fraud analysis, keyed by card token
+      purchases-create: payments-purchases-create

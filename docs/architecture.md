@@ -37,6 +37,7 @@ What lives here: the entities and the rules that are always true, plus the **por
 | `domain.movement.Movement`, `MovementType`, `MovementRepository` | A movement of money in the account of a user, caused by a transaction: an immutable record with a positive amount (`BigDecimal`, at most 2 decimals) and a `CREDIT` or `DEBIT` type. The port has one operation, `save` |
 | `domain.notification.Notification`, `TransactionOutcome` | A message for a user about how one of their transactions ended (`COMPLETED` or `FAILED`). It holds only the ids and the outcome, and uses no class of the transaction context |
 | `domain.user.UserStatus` | Enum: `ACTIVE`, `INACTIVE`, `BLOCKED`. Where a user is in their life. A new user is `ACTIVE`. `User.withStatus` returns a copy of the user with another status, and any status can be set from any other |
+| `domain.purchase.Purchase` | An attempt to buy with a card, identified only by a token (`tok_...`). Positive amount with at most 2 decimals |
 | `domain.shared.DomainValidationException` | Thrown when a domain rule is violated |
 
 Why: if a rule such as "an amount must be positive" lives in the entity, it is enforced no matter who creates a `Transaction` (an HTTP call, a Kafka consumer, a test).
@@ -56,6 +57,7 @@ What lives here: the operations the system supports. Each service orchestrates d
 | `application.notification.NotificationService`, `Notifier` | The **notification** context, which in a real system would be a separate service. `notifyOutcome` builds a `Notification` and hands it to the `Notifier` port, the outbound port that says how the user is told |
 | `application.user.UserStatusCache` | Outbound port: a fast copy of the status of each user, kept outside the database. `put` and `find` are best effort and must not throw: when the cache is unavailable `find` answers "no entry". Implemented by the Redis adapter |
 | `application.transaction.ValidationOutcome` | What `validate` did: `PROCESSING`, `FAILED`, or `NOT_PENDING` (the transaction was not `PENDING` any more, so nothing changed) |
+| `application.purchase.PurchaseService`, `PurchaseEventPublisher` | `request`: creates a purchase attempt with the server time and publishes it through the port. Nothing is stored in the database |
 | `application.shared.NotFoundException` | Thrown when a resource does not exist |
 | `application.shared.ConflictException` | Thrown when a request conflicts with what already exists, such as a registered email |
 | `application.shared.PublishFailedException` | Thrown when an event could not be published |
@@ -78,11 +80,12 @@ Adapters convert data between the format the inner layers use and the format an 
 | `TransactionRequest` | Input DTO (data transfer object) to create a transaction, with Bean Validation (`@NotNull`, `@NotBlank`, `@Positive`...). It carries the `userId` of the owner |
 | `TransactionUpdateRequest` | Input DTO to update a transaction. It has no `userId` and no status, because an update cannot change the owner or the status |
 | `TransactionResponse` | Output DTO. It includes the `userId` and the `status` |
+| `PurchaseController`, `PurchaseRequest`, `PurchaseResponse` | `POST /purchases` answers 202 with the purchase id |
 | `UserController` | `POST /users` registers a user, and `PUT /users/{id}/status` sets its status |
 | `UserRequest` | Input DTO. It only checks that the fields are present; format and lengths are rules of the domain `User` |
 | `UserResponse` | Output DTO |
 | `UserStatusRequest` | Input DTO of `PUT /users/{id}/status`: only the `status`, which must be present and one of `ACTIVE`, `INACTIVE` or `BLOCKED` (uppercase) |
-| `ApiExceptionHandler` | Maps `NotFoundException` to 404, `ConflictException` to 409 and `DomainValidationException` to 400 |
+| `ApiExceptionHandler` | Maps `NotFoundException` to 404, `ConflictException` to 409 `DomainValidationException` to 400 and `PublishFailedException` to 503 |
 
 DTOs are separate from domain entities so the API contract and the domain model can change independently.
 
@@ -124,6 +127,7 @@ The package `cdc` is the only part that knows how the changes are captured. Ever
 | `transaction.TransactionCreatedConsumer` | `@KafkaListener` class (the **validator**) of `payments-transactions-create`. Reads each `TRANSACTION_CREATED` event and calls `TransactionService.validate`. An event it cannot understand, or that has no user, goes to the dead letter queue without retries |
 | `transaction.TransactionUpdatedConsumer` | `@KafkaListener` class (the **movement recorder**) of `payments-transactions-update` (group `movement-recorder`). On `TRANSACTION_PROCESSING` it calls `MovementService.record`: a debit for a `WITHDRAWAL`, a credit for anything else (`MovementType.of`). Once the movement is saved (or was already), it calls `TransactionService.complete`. The other update events are ignored. An event it cannot understand goes to the dead letter queue without retries |
 | `messaging.notification.TransactionOutcomeConsumer`, `TransactionOutcomeMessage` | `@KafkaListener` class of the notification context: reads `payments-transactions-update` with its own group (`transaction-notifier`) and calls `NotificationService` for `TRANSACTION_COMPLETED` and `TRANSACTION_FAILED`. The message declares only the fields this context reads, so it does not depend on the transaction context; the JSON is the contract. Other events are ignored |
+| `purchase.PurchaseKafkaPublisher`, `PurchaseMessage` | Publishes purchase attempts to `payments-purchases-create`, keyed by card token, and the JSON shape of that topic |
 | `KafkaMessageSender` | Sends a message and waits for the broker acknowledgement (`acks=all`) |
 | `JsonMessageCodec` | Converts messages to and from JSON text. Messages are plain JSON strings on the topic |
 | `KafkaErrorHandlingConfig` | Retries a failed message, then sends it to the dead letter queue (DLQ). Bad payloads and broken domain rules skip the retries |

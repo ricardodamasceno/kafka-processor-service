@@ -23,6 +23,7 @@ Convention: a `docs/` folder at the project root, with architecture decisions re
 - [0008. Validate transactions in a consumer of the created events](adr/0008-validate-transactions-in-a-consumer-of-created-events.md)
 - [0009. Record movements in a consumer of the update events](adr/0009-record-movements-in-a-consumer-of-the-update-events.md)
 - [0010. A notification context reads the transaction outcomes](adr/0010-notification-context-reads-the-transaction-outcomes.md)
+- [0011. Publish purchase attempts directly to Kafka](adr/0011-publish-purchase-attempts-directly-to-kafka.md)
 
 ## Rules
 

@@ -29,7 +29,8 @@ public record MessagingProperties(
      * processed goes to its dead letter queue (DLQ). The translated events are published to
      * {@code transactionsCreate} and {@code transactionsUpdate}; the creation events are also read from
      * {@code transactionsCreate}, with {@code transactionsCreateDlq} as its dead letter queue. The update events are
-     * read from {@code transactionsUpdate}, with {@code transactionsUpdateDlq} as its dead letter queue.
+     * read from {@code transactionsUpdate}, with {@code transactionsUpdateDlq} as its dead letter queue. Purchase
+     * attempts are published to {@code purchasesCreate}.
      */
     public record Topics(
             @NotBlank String transactionsCdcEvents,
@@ -37,6 +38,7 @@ public record MessagingProperties(
             @NotBlank String transactionsCreate,
             @NotBlank String transactionsCreateDlq,
             @NotBlank String transactionsUpdate,
-            @NotBlank String transactionsUpdateDlq) {
+            @NotBlank String transactionsUpdateDlq,
+            @NotBlank String purchasesCreate) {
     }
 }
