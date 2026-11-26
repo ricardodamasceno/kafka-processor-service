@@ -38,6 +38,7 @@ What lives here: the entities and the rules that are always true, plus the **por
 | `domain.notification.Notification`, `TransactionOutcome` | A message for a user about how one of their transactions ended (`COMPLETED` or `FAILED`). It holds only the ids and the outcome, and uses no class of the transaction context |
 | `domain.user.UserStatus` | Enum: `ACTIVE`, `INACTIVE`, `BLOCKED`. Where a user is in their life. A new user is `ACTIVE`. `User.withStatus` returns a copy of the user with another status, and any status can be set from any other |
 | `domain.purchase.Purchase` | An attempt to buy with a card, identified only by a token (`tok_...`). Positive amount with at most 2 decimals |
+| `domain.fraud.CardAttempts` | The recent attempts of one card. `add` keeps only the attempts inside the window and counts a repeated purchase once |
 | `domain.shared.DomainValidationException` | Thrown when a domain rule is violated |
 
 Why: if a rule such as "an amount must be positive" lives in the entity, it is enforced no matter who creates a `Transaction` (an HTTP call, a Kafka consumer, a test).
@@ -128,6 +129,7 @@ The package `cdc` is the only part that knows how the changes are captured. Ever
 | `transaction.TransactionUpdatedConsumer` | `@KafkaListener` class (the **movement recorder**) of `payments-transactions-update` (group `movement-recorder`). On `TRANSACTION_PROCESSING` it calls `MovementService.record`: a debit for a `WITHDRAWAL`, a credit for anything else (`MovementType.of`). Once the movement is saved (or was already), it calls `TransactionService.complete`. The other update events are ignored. An event it cannot understand goes to the dead letter queue without retries |
 | `messaging.notification.TransactionOutcomeConsumer`, `TransactionOutcomeMessage` | `@KafkaListener` class of the notification context: reads `payments-transactions-update` with its own group (`transaction-notifier`) and calls `NotificationService` for `TRANSACTION_COMPLETED` and `TRANSACTION_FAILED`. The message declares only the fields this context reads, so it does not depend on the transaction context; the JSON is the contract. Other events are ignored |
 | `purchase.PurchaseKafkaPublisher`, `PurchaseMessage` | Publishes purchase attempts to `payments-purchases-create`, keyed by card token, and the JSON shape of that topic |
+| `fraud.FraudTopology`, `CardAttemptsProcessor` | The Kafka Streams application `fraud-analysis`: reads the purchase attempts and keeps the recent ones of each card in the `card-attempts` state store. See [ADR 0012](adr/0012-count-card-attempts-with-kafka-streams.md) |
 | `KafkaMessageSender` | Sends a message and waits for the broker acknowledgement (`acks=all`) |
 | `JsonMessageCodec` | Converts messages to and from JSON text. Messages are plain JSON strings on the topic |
 | `KafkaErrorHandlingConfig` | Retries a failed message, then sends it to the dead letter queue (DLQ). Bad payloads and broken domain rules skip the retries |

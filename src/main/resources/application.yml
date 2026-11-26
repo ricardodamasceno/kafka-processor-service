@@ -38,6 +38,15 @@ spring:
       value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
     listener:
       ack-mode: record
+    streams:
+      # Names the consumer group and prefixes the internal topics (the changelog of the state store)
+      application-id: fraud-analysis
+      replication-factor: 3
+      # Where the local state store lives. If it is deleted, it is rebuilt from the changelog.
+      state-dir: ${KAFKA_STREAMS_STATE_DIR:build/kafka-streams}
+      properties:
+        # The state change and the consumed offset are committed together, or not at all
+        processing.guarantee: exactly_once_v2
 
 server:
   port: 8080
@@ -50,6 +59,9 @@ app:
     # How long the status of a user stays in Redis. It also bounds how stale it can be when an update
     # could not reach Redis (the database is always right).
     user-status-ttl: 1m
+  fraud:
+    # How far back the purchase attempts of a card are counted
+    window: 10m
   messaging:
     # How long to wait for Kafka to acknowledge an event before the publication counts as failed
     send-timeout: 5s

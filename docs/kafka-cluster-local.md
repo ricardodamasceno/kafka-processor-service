@@ -87,12 +87,14 @@ Defined in the `TOPICS` variable of `docker/create-topics.sh`, in the format `na
 | `payments-transactions-create-dlq` | 3 | 3 | Dead letter queue of the topic above: what the validation consumer could not process after its retries, or could not understand |
 | `payments-transactions-update` | 6 | 3 | `TRANSACTION_PROCESSING`, `TRANSACTION_COMPLETED` and `TRANSACTION_FAILED` events, facts about what happened (key = transaction id). Published by the translator and read by two consumers with their own groups: the movement recorder (`movement-recorder`) and the notifier of the notification context (`transaction-notifier`) |
 | `payments-transactions-update-dlq` | 3 | 3 | Dead letter queue of the topic above: what the movement recorder or the notifier could not process after their retries, or could not understand |
-| `payments-purchases-create` | 6 | 3 | Purchase attempts waiting for the fraud analysis (key = card token, so the attempts of one card stay in order in one partition). Published by `POST /purchases` ([ADR 0011](adr/0011-publish-purchase-attempts-directly-to-kafka.md)). No consumer yet |
+| `payments-purchases-create` | 6 | 3 | Purchase attempts waiting for the fraud analysis (key = card token, so the attempts of one card stay in order in one partition). Published by `POST /purchases` ([ADR 0011](adr/0011-publish-purchase-attempts-directly-to-kafka.md)). Read by the Kafka Streams application `fraud-analysis` ([ADR 0012](adr/0012-count-card-attempts-with-kafka-streams.md)) |
 | `payments-purchases-create-dlq` | 3 | 3 | Dead letter queue of the topic above, for its future consumer |
 
 Topic names use hyphens as the only separator, with `-dlq` added for the dead letter queue of a topic. The topic of a table captured by change data capture is `<table>-cdc-events`.
 
 Kafka Connect creates three more topics by itself, for its own state: `connect-configs`, `connect-offsets` and `connect-statuses` (1 partition, replication factor 3). They are not in `create-topics.sh`.
+
+Kafka Streams also creates its own topic, `fraud-analysis-card-attempts-changelog`: the compacted copy of the state store of the fraud analysis. It is not in `create-topics.sh`.
 
 To add a topic, add a line to `TOPICS` and run again:
 
