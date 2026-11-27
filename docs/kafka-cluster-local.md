@@ -89,6 +89,8 @@ Defined in the `TOPICS` variable of `docker/create-topics.sh`, in the format `na
 | `payments-transactions-update-dlq` | 3 | 3 | Dead letter queue of the topic above: what the movement recorder or the notifier could not process after their retries, or could not understand |
 | `payments-purchases-create` | 6 | 3 | Purchase attempts waiting for the fraud analysis (key = card token, so the attempts of one card stay in order in one partition). Published by `POST /purchases` ([ADR 0011](adr/0011-publish-purchase-attempts-directly-to-kafka.md)). Read by the Kafka Streams application `fraud-analysis` ([ADR 0012](adr/0012-count-card-attempts-with-kafka-streams.md)) |
 | `payments-purchases-create-dlq` | 3 | 3 | Dead letter queue of the topic above, for its future consumer |
+| `payments-purchases-decision` | 6 | 3 | Decisions of the fraud analysis: `APPROVED`, `REVIEW` or `BLOCKED` (key = purchase id). Written by the Kafka Streams application and read by the group `purchase-decision-handler` ([ADR 0013](adr/0013-publish-a-decision-for-each-purchase.md)) |
+| `payments-purchases-decision-dlq` | 3 | 3 | Dead letter queue of the topic above |
 
 Topic names use hyphens as the only separator, with `-dlq` added for the dead letter queue of a topic. The topic of a table captured by change data capture is `<table>-cdc-events`.
 

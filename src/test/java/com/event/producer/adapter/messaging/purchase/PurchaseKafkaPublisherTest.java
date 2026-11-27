@@ -26,7 +26,7 @@ class PurchaseKafkaPublisherTest {
         MessagingProperties properties = new MessagingProperties(Duration.ofSeconds(5),
                 new MessagingProperties.Retry(3, Duration.ofSeconds(1)),
                 new MessagingProperties.Topics("cdc", "cdc-dlq", "create", "create-dlq", "update", "update-dlq",
-                        "purchases"));
+                        "purchases", "decisions", "decisions-dlq"));
         Purchase purchase = new Purchase(UUID.randomUUID(), UUID.randomUUID(), "tok_abc", new BigDecimal("10.00"),
                 Instant.parse("2026-11-26T12:00:00Z"));
 

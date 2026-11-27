@@ -30,7 +30,8 @@ public record MessagingProperties(
      * {@code transactionsCreate} and {@code transactionsUpdate}; the creation events are also read from
      * {@code transactionsCreate}, with {@code transactionsCreateDlq} as its dead letter queue. The update events are
      * read from {@code transactionsUpdate}, with {@code transactionsUpdateDlq} as its dead letter queue. Purchase
-     * attempts are published to {@code purchasesCreate}.
+     * attempts are published to {@code purchasesCreate}, and the decisions
+     * about them to {@code purchasesDecision}, with {@code purchasesDecisionDlq} as its dead letter queue.
      */
     public record Topics(
             @NotBlank String transactionsCdcEvents,
@@ -39,6 +40,8 @@ public record MessagingProperties(
             @NotBlank String transactionsCreateDlq,
             @NotBlank String transactionsUpdate,
             @NotBlank String transactionsUpdateDlq,
-            @NotBlank String purchasesCreate) {
+            @NotBlank String purchasesCreate,
+            @NotBlank String purchasesDecision,
+            @NotBlank String purchasesDecisionDlq) {
     }
 }

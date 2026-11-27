@@ -62,6 +62,10 @@ app:
   fraud:
     # How far back the purchase attempts of a card are counted
     window: 10m
+    # Attempts of one card in the window, counting the current one: more than the first limit goes to review,
+    # more than the second is blocked
+    review-above: 3
+    block-above: 5
   messaging:
     # How long to wait for Kafka to acknowledge an event before the publication counts as failed
     send-timeout: 5s
@@ -82,3 +86,6 @@ app:
       transactions-update-dlq: payments-transactions-update-dlq
       # Purchase attempts waiting for the fraud analysis, keyed by card token
       purchases-create: payments-purchases-create
+      # Decisions of the fraud analysis, keyed by purchase id
+      purchases-decision: payments-purchases-decision
+      purchases-decision-dlq: payments-purchases-decision-dlq

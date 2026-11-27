@@ -3,10 +3,12 @@ package com.event.producer.adapter.messaging.fraud;
 import com.event.producer.adapter.messaging.JsonMessageCodec;
 import com.event.producer.adapter.messaging.MessagingProperties;
 import com.event.producer.domain.fraud.CardAttempts;
+import org.apache.kafka.common.serialization.StringDeserializer;
 import org.apache.kafka.common.serialization.StringSerializer;
 import org.apache.kafka.streams.StreamsBuilder;
 import org.apache.kafka.streams.StreamsConfig;
 import org.apache.kafka.streams.TestInputTopic;
+import org.apache.kafka.streams.TestOutputTopic;
 import org.apache.kafka.streams.TopologyTestDriver;
 import org.apache.kafka.streams.state.KeyValueStore;
 import org.junit.jupiter.api.AfterEach;
@@ -18,11 +20,14 @@ import tools.jackson.databind.json.JsonMapper;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Properties;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Runs the real topology and state store in memory, without a Kafka cluster. */
 class FraudTopologyTest {
@@ -34,6 +39,7 @@ class FraudTopologyTest {
 
     private TopologyTestDriver driver;
     private TestInputTopic<String, String> purchases;
+    private TestOutputTopic<String, String> decisions;
     private KeyValueStore<String, CardAttempts> store;
 
     @BeforeEach
@@ -42,9 +48,9 @@ class FraudTopologyTest {
         MessagingProperties messaging = new MessagingProperties(Duration.ofSeconds(5),
                 new MessagingProperties.Retry(3, Duration.ofSeconds(1)),
                 new MessagingProperties.Topics("cdc", "cdc-dlq", "create", "create-dlq", "update", "update-dlq",
-                        "purchases"));
+                        "purchases", "decisions", "decisions-dlq"));
         StreamsBuilder builder = new StreamsBuilder();
-        new FraudTopology().define(builder, messaging, new FraudProperties(Duration.ofMinutes(10)),
+        new FraudTopology().define(builder, messaging, new FraudProperties(Duration.ofMinutes(10), 3, 5),
                 new JsonMessageCodec(jsonMapper), jsonMapper);
 
         Properties config = new Properties();
@@ -54,6 +60,7 @@ class FraudTopologyTest {
         driver = new TopologyTestDriver(builder.build(), config);
         purchases = driver.createInputTopic("purchases", new StringSerializer(), new StringSerializer());
         store = driver.getKeyValueStore(CardAttemptsProcessor.STORE);
+        decisions = driver.createOutputTopic("decisions", new StringDeserializer(), new StringDeserializer());
     }
 
     @AfterEach
@@ -93,6 +100,34 @@ class FraudTopologyTest {
         purchase("tok_xyz", 20);
 
         assertNull(store.get("tok_abc"));
+    }
+
+    private List<String> decisionsSent() {
+        JsonMapper jsonMapper = JsonMapper.builder().build();
+        return decisions.readValuesToList().stream()
+                .map(json -> jsonMapper.readTree(json).get("decision").asString())
+                .toList();
+    }
+
+    @Test
+    void everyPurchaseGetsADecisionThatFollowsTheCount() {
+        for (int minute = 0; minute < 6; minute++) {
+            purchase("tok_abc", minute);
+        }
+        purchase("tok_xyz", 6);
+
+        assertEquals(List.of("APPROVED", "APPROVED", "APPROVED", "REVIEW", "REVIEW", "BLOCKED", "APPROVED"),
+                decisionsSent());
+    }
+
+    @Test
+    void theDecisionIsKeyedByPurchaseAndCarriesNoCardToken() {
+        purchase("tok_abc", 0);
+
+        var sent = decisions.readKeyValue();
+
+        assertTrue(sent.value.contains(sent.key));
+        assertFalse(sent.value.contains("tok_abc"));
     }
 
     @Test

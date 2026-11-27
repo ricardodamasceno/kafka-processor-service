@@ -35,7 +35,8 @@ class KafkaErrorHandlingConfig {
         Map<String, String> dlqBySourceTopic = Map.of(
                 topics.transactionsCdcEvents(), topics.transactionsCdcEventsDlq(),
                 topics.transactionsCreate(), topics.transactionsCreateDlq(),
-                topics.transactionsUpdate(), topics.transactionsUpdateDlq());
+                topics.transactionsUpdate(), topics.transactionsUpdateDlq(),
+                topics.purchasesDecision(), topics.purchasesDecisionDlq());
 
         // A negative partition lets Kafka choose it from the key, so the DLQ may have fewer partitions than the source.
         DeadLetterPublishingRecoverer recoverer = new DeadLetterPublishingRecoverer(

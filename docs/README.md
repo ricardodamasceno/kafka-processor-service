@@ -25,6 +25,7 @@ Convention: a `docs/` folder at the project root, with architecture decisions re
 - [0010. A notification context reads the transaction outcomes](adr/0010-notification-context-reads-the-transaction-outcomes.md)
 - [0011. Publish purchase attempts directly to Kafka](adr/0011-publish-purchase-attempts-directly-to-kafka.md)
 - [0012. Count the attempts of each card with Kafka Streams](adr/0012-count-card-attempts-with-kafka-streams.md)
+- [0013. Publish a decision for each purchase](adr/0013-publish-a-decision-for-each-purchase.md)
 
 ## Rules
 

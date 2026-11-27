@@ -17,6 +17,8 @@ payments-transactions-update:6:3
 payments-transactions-update-dlq:3:3
 payments-purchases-create:6:3
 payments-purchases-create-dlq:3:3
+payments-purchases-decision:6:3
+payments-purchases-decision-dlq:3:3
 "
 
 for entry in $TOPICS; do

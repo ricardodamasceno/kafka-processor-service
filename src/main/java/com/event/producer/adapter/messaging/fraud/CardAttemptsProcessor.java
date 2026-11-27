@@ -3,6 +3,8 @@ package com.event.producer.adapter.messaging.fraud;
 import com.event.producer.adapter.messaging.InvalidMessageException;
 import com.event.producer.adapter.messaging.JsonMessageCodec;
 import com.event.producer.domain.fraud.CardAttempts;
+import com.event.producer.domain.fraud.FraudDecision;
+import com.event.producer.domain.fraud.FraudRules;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.kafka.streams.KeyValue;
@@ -19,7 +21,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Keeps, in the state store, the recent attempts of each card, and counts them as each attempt arrives.
+ * Keeps, in the state store, the recent attempts of each card. As each attempt arrives it counts them, applies the
+ * {@link FraudRules} and forwards the decision, keyed by purchase id.
  * <p>
  * Kafka Streams runs one instance per partition (task), with its own part of the store, and handles one message at
  * a time. So the read and the write below need no lock.
@@ -29,19 +32,20 @@ import java.util.List;
  */
 @Slf4j
 @RequiredArgsConstructor
-class CardAttemptsProcessor implements Processor<String, String, Void, Void> {
+class CardAttemptsProcessor implements Processor<String, String, String, String> {
 
     static final String STORE = "card-attempts";
     private static final Duration CLEANUP_INTERVAL = Duration.ofMinutes(1);
 
     private final JsonMessageCodec codec;
     private final Duration window;
+    private final FraudRules rules;
 
-    private ProcessorContext<Void, Void> context;
+    private ProcessorContext<String, String> context;
     private KeyValueStore<String, CardAttempts> store;
 
     @Override
-    public void init(ProcessorContext<Void, Void> context) {
+    public void init(ProcessorContext<String, String> context) {
         this.context = context;
         this.store = context.getStateStore(STORE);
         // Stream time advances with the messages, so a replay of old messages is cleaned up the same way
@@ -63,8 +67,13 @@ class CardAttemptsProcessor implements Processor<String, String, Void, Void> {
                 .add(message.purchaseId(), message.occurredAt(), window);
         store.put(cardToken, updated);
 
-        log.info("Purchase {}: {} attempt(s) of this card in the last {} minutes ({})",
-                message.purchaseId(), updated.count(), window.toMinutes(), position());
+        FraudDecision decision = rules.decide(updated.count());
+        FraudDecisionMessage result = new FraudDecisionMessage(message.purchaseId(), decision, updated.count(),
+                window.toMinutes(), Instant.ofEpochMilli(context.currentSystemTimeMs()));
+        context.forward(new Record<>(message.purchaseId().toString(), codec.toJson(result), record.timestamp()));
+
+        log.info("Purchase {}: {} attempt(s) of this card in the last {} minutes, {} ({})",
+                message.purchaseId(), updated.count(), window.toMinutes(), decision, position());
     }
 
     private PurchaseAttemptMessage read(String payload) {
