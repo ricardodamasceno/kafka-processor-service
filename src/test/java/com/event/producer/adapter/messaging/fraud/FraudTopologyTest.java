@@ -11,12 +11,14 @@ import org.apache.kafka.streams.TestInputTopic;
 import org.apache.kafka.streams.TestOutputTopic;
 import org.apache.kafka.streams.TopologyTestDriver;
 import org.apache.kafka.streams.state.KeyValueStore;
+import org.apache.kafka.streams.test.TestRecord;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
@@ -40,6 +42,7 @@ class FraudTopologyTest {
     private TopologyTestDriver driver;
     private TestInputTopic<String, String> purchases;
     private TestOutputTopic<String, String> decisions;
+    private TestOutputTopic<String, String> deadLetters;
     private KeyValueStore<String, CardAttempts> store;
 
     @BeforeEach
@@ -48,7 +51,7 @@ class FraudTopologyTest {
         MessagingProperties messaging = new MessagingProperties(Duration.ofSeconds(5),
                 new MessagingProperties.Retry(3, Duration.ofSeconds(1)),
                 new MessagingProperties.Topics("cdc", "cdc-dlq", "create", "create-dlq", "update", "update-dlq",
-                        "purchases", "decisions", "decisions-dlq"));
+                        "purchases", "decisions", "decisions-dlq", "purchases-dlq", "purchases-cdc", "purchases-cdc-dlq"));
         StreamsBuilder builder = new StreamsBuilder();
         new FraudTopology().define(builder, messaging, new FraudProperties(Duration.ofMinutes(10), 3, 5),
                 new JsonMessageCodec(jsonMapper), jsonMapper);
@@ -61,6 +64,7 @@ class FraudTopologyTest {
         purchases = driver.createInputTopic("purchases", new StringSerializer(), new StringSerializer());
         store = driver.getKeyValueStore(CardAttemptsProcessor.STORE);
         decisions = driver.createOutputTopic("decisions", new StringDeserializer(), new StringDeserializer());
+        deadLetters = driver.createOutputTopic("purchases-dlq", new StringDeserializer(), new StringDeserializer());
     }
 
     @AfterEach
@@ -128,6 +132,43 @@ class FraudTopologyTest {
 
         assertTrue(sent.value.contains(sent.key));
         assertFalse(sent.value.contains("tok_abc"));
+    }
+
+    @Test
+    void aMessageThatCannotBeUnderstoodGoesToTheDeadLetterQueueAsItArrived() {
+        purchases.pipeInput("tok_abc", "not json");
+
+        var rejected = deadLetters.readRecord();
+
+        assertEquals("tok_abc", rejected.key());
+        assertEquals("not json", rejected.value());
+        assertEquals("purchases", header(rejected, DeadLetterHeadersProcessor.ORIGINAL_TOPIC));
+        assertEquals("0", header(rejected, DeadLetterHeadersProcessor.ORIGINAL_PARTITION));
+        assertEquals("0", header(rejected, DeadLetterHeadersProcessor.ORIGINAL_OFFSET));
+        assertTrue(decisions.isEmpty());
+        assertNull(store.get("tok_abc"));
+    }
+
+    @Test
+    void everyKindOfInvalidMessageIsRejected() {
+        purchases.pipeInput("tok_abc", "{}");
+        purchases.pipeInput("tok_abc", "null");
+        purchases.pipeInput("tok_abc", (String) null);
+        purchases.pipeInput(null, "{\"purchaseId\":\"" + UUID.randomUUID() + "\",\"occurredAt\":\"" + START + "\"}");
+
+        assertEquals(4, deadLetters.readRecordsToList().size());
+        assertTrue(decisions.isEmpty());
+    }
+
+    @Test
+    void aValidMessageDoesNotGoToTheDeadLetterQueue() {
+        purchase("tok_abc", 0);
+
+        assertTrue(deadLetters.isEmpty());
+    }
+
+    private static String header(TestRecord<String, String> record, String name) {
+        return new String(record.headers().lastHeader(name).value(), StandardCharsets.UTF_8);
     }
 
     @Test

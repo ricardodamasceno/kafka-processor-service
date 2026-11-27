@@ -15,7 +15,7 @@ class PurchaseTest {
 
     private static Purchase purchase(String cardToken, String amount) {
         return new Purchase(UUID.randomUUID(), UUID.randomUUID(), cardToken, new BigDecimal(amount),
-                Instant.parse("2026-11-26T12:00:00Z"));
+                Instant.parse("2026-11-26T12:00:00Z"), PurchaseStatus.PENDING);
     }
 
     @Test

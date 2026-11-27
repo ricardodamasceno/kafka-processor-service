@@ -66,6 +66,11 @@ app:
     # more than the second is blocked
     review-above: 3
     block-above: 5
+  purchase:
+    # A purchase without a decision after this long goes to review. The worst case is this plus the check interval.
+    decision-timeout: 30s
+    timeout-check-interval: 5s
+    timeout-batch-size: 100
   messaging:
     # How long to wait for Kafka to acknowledge an event before the publication counts as failed
     send-timeout: 5s
@@ -89,3 +94,8 @@ app:
       # Decisions of the fraud analysis, keyed by purchase id
       purchases-decision: payments-purchases-decision
       purchases-decision-dlq: payments-purchases-decision-dlq
+      # Purchase messages that the fraud analysis cannot understand
+      purchases-create-dlq: payments-purchases-create-dlq
+      # Row changes of the purchases table, published by Debezium and keyed by card token
+      purchases-cdc-events: purchases-cdc-events
+      purchases-cdc-events-dlq: purchases-cdc-events-dlq

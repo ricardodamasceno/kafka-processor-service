@@ -83,12 +83,14 @@ Defined in the `TOPICS` variable of `docker/create-topics.sh`, in the format `na
 | `transactions-cdc-events-dlq` | 3 | 3 | Messages from the CDC topic that failed after retries (dead letter queue) |
 | `movements-cdc-events` | 6 | 3 | Row changes of the `movements` table, published by Debezium (key = primary key). No consumer yet |
 | `movements-cdc-events-dlq` | 3 | 3 | Dead letter queue of the topic above, for its future consumer |
+| `purchases-cdc-events` | 6 | 3 | Row changes of the `purchases` table, published by Debezium (key = card token). Read by the group `purchase-event-translator` |
+| `purchases-cdc-events-dlq` | 3 | 3 | Dead letter queue of the topic above |
 | `payments-transactions-create` | 6 | 3 | `TRANSACTION_CREATED` events, the work to do (key = transaction id). Published by the translator and read by the validation consumer (group `transaction-validator`) |
 | `payments-transactions-create-dlq` | 3 | 3 | Dead letter queue of the topic above: what the validation consumer could not process after its retries, or could not understand |
 | `payments-transactions-update` | 6 | 3 | `TRANSACTION_PROCESSING`, `TRANSACTION_COMPLETED` and `TRANSACTION_FAILED` events, facts about what happened (key = transaction id). Published by the translator and read by two consumers with their own groups: the movement recorder (`movement-recorder`) and the notifier of the notification context (`transaction-notifier`) |
 | `payments-transactions-update-dlq` | 3 | 3 | Dead letter queue of the topic above: what the movement recorder or the notifier could not process after their retries, or could not understand |
-| `payments-purchases-create` | 6 | 3 | Purchase attempts waiting for the fraud analysis (key = card token, so the attempts of one card stay in order in one partition). Published by `POST /purchases` ([ADR 0011](adr/0011-publish-purchase-attempts-directly-to-kafka.md)). Read by the Kafka Streams application `fraud-analysis` ([ADR 0012](adr/0012-count-card-attempts-with-kafka-streams.md)) |
-| `payments-purchases-create-dlq` | 3 | 3 | Dead letter queue of the topic above, for its future consumer |
+| `payments-purchases-create` | 6 | 3 | Purchase attempts waiting for the fraud analysis (key = card token, so the attempts of one card stay in order in one partition). Published by the purchase translator (group `purchase-event-translator`, [ADR 0015](adr/0015-save-purchases-and-keep-the-first-decision.md)). Read by the Kafka Streams application `fraud-analysis` ([ADR 0012](adr/0012-count-card-attempts-with-kafka-streams.md)) |
+| `payments-purchases-create-dlq` | 3 | 3 | Dead letter queue of the topic above: the messages that the fraud analysis cannot understand ([ADR 0014](adr/0014-send-invalid-purchases-to-the-dead-letter-queue.md)) |
 | `payments-purchases-decision` | 6 | 3 | Decisions of the fraud analysis: `APPROVED`, `REVIEW` or `BLOCKED` (key = purchase id). Written by the Kafka Streams application and read by the group `purchase-decision-handler` ([ADR 0013](adr/0013-publish-a-decision-for-each-purchase.md)) |
 | `payments-purchases-decision-dlq` | 3 | 3 | Dead letter queue of the topic above |
 

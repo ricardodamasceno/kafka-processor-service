@@ -1,6 +1,5 @@
 package com.event.producer.adapter.messaging.fraud;
 
-import com.event.producer.adapter.messaging.InvalidMessageException;
 import com.event.producer.adapter.messaging.JsonMessageCodec;
 import com.event.producer.domain.fraud.CardAttempts;
 import com.event.producer.domain.fraud.FraudDecision;
@@ -27,8 +26,8 @@ import java.util.List;
  * Kafka Streams runs one instance per partition (task), with its own part of the store, and handles one message at
  * a time. So the read and the write below need no lock.
  * <p>
- * A message that cannot be understood is logged and skipped: letting the exception out would stop the stream.
- * The card token is never logged.
+ * Only messages that the {@link PurchaseAttemptReader} accepts reach this processor: the topology sends the others
+ * to the dead letter queue. The card token is never logged.
  */
 @Slf4j
 @RequiredArgsConstructor
@@ -38,6 +37,7 @@ class CardAttemptsProcessor implements Processor<String, String, String, String>
     private static final Duration CLEANUP_INTERVAL = Duration.ofMinutes(1);
 
     private final JsonMessageCodec codec;
+    private final PurchaseAttemptReader reader;
     private final Duration window;
     private final FraudRules rules;
 
@@ -56,11 +56,8 @@ class CardAttemptsProcessor implements Processor<String, String, String, String>
     @Override
     public void process(Record<String, String> record) {
         String cardToken = record.key();
-        PurchaseAttemptMessage message = read(record.value());
-        if (cardToken == null || message == null || message.purchaseId() == null || message.occurredAt() == null) {
-            log.warn("Skipped a purchase message that cannot be analysed: {}", position());
-            return;
-        }
+        PurchaseAttemptMessage message = reader.read(cardToken, record.value())
+                .orElseThrow(() -> new IllegalStateException("An invalid message reached the analysis: " + position()));
 
         CardAttempts current = store.get(cardToken);
         CardAttempts updated = (current == null ? CardAttempts.empty() : current)
@@ -74,17 +71,6 @@ class CardAttemptsProcessor implements Processor<String, String, String, String>
 
         log.info("Purchase {}: {} attempt(s) of this card in the last {} minutes, {} ({})",
                 message.purchaseId(), updated.count(), window.toMinutes(), decision, position());
-    }
-
-    private PurchaseAttemptMessage read(String payload) {
-        if (payload == null) {
-            return null;
-        }
-        try {
-            return codec.fromJson(payload, PurchaseAttemptMessage.class);
-        } catch (InvalidMessageException e) {
-            return null;
-        }
     }
 
     /** Without this, a card that never buys again would stay in the store for ever. It reads the whole store. */

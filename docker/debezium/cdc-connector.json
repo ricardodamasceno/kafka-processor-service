@@ -12,7 +12,8 @@
   "slot.name": "cdc_slot",
   "publication.name": "cdc_publication",
   "publication.autocreate.mode": "filtered",
-  "table.include.list": "public.transactions,public.movements",
+  "table.include.list": "public.transactions,public.movements,public.purchases",
+  "message.key.columns": "public.purchases:card_token",
 
   "snapshot.mode": "no_data",
   "tombstones.on.delete": "false",

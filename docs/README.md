@@ -23,9 +23,12 @@ Convention: a `docs/` folder at the project root, with architecture decisions re
 - [0008. Validate transactions in a consumer of the created events](adr/0008-validate-transactions-in-a-consumer-of-created-events.md)
 - [0009. Record movements in a consumer of the update events](adr/0009-record-movements-in-a-consumer-of-the-update-events.md)
 - [0010. A notification context reads the transaction outcomes](adr/0010-notification-context-reads-the-transaction-outcomes.md)
-- [0011. Publish purchase attempts directly to Kafka](adr/0011-publish-purchase-attempts-directly-to-kafka.md)
+- [0011. Publish purchase attempts directly to Kafka](adr/0011-publish-purchase-attempts-directly-to-kafka.md) (superseded by 0015)
 - [0012. Count the attempts of each card with Kafka Streams](adr/0012-count-card-attempts-with-kafka-streams.md)
 - [0013. Publish a decision for each purchase](adr/0013-publish-a-decision-for-each-purchase.md)
+- [0014. Send invalid purchase messages to the dead letter queue](adr/0014-send-invalid-purchases-to-the-dead-letter-queue.md)
+- [0015. Save purchases and keep the first decision](adr/0015-save-purchases-and-keep-the-first-decision.md)
+- [0016. Send to review the purchases without a decision](adr/0016-review-purchases-without-a-decision.md)
 
 ## Rules
 

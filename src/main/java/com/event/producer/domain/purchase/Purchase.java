@@ -9,7 +9,7 @@ import java.util.UUID;
 import java.util.regex.Pattern;
 
 /**
- * An attempt to buy something with a card, before any fraud analysis.
+ * An attempt to buy something with a card, and where the fraud analysis stands.
  * <p>
  * The card is identified only by a token. The card number never enters the system: the format rule below refuses
  * it, and the error message does not repeat what was sent.
@@ -19,7 +19,8 @@ public record Purchase(
         @NonNull UUID userId,
         @NonNull String cardToken,
         @NonNull BigDecimal amount,
-        @NonNull Instant occurredAt) {
+        @NonNull Instant occurredAt,
+        @NonNull PurchaseStatus status) {
 
     private static final Pattern CARD_TOKEN = Pattern.compile("tok_[A-Za-z0-9_-]{1,60}");
 

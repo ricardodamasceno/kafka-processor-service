@@ -3,12 +3,12 @@ package com.event.producer.config;
 import com.event.producer.application.movement.MovementService;
 import com.event.producer.application.notification.NotificationService;
 import com.event.producer.application.notification.Notifier;
-import com.event.producer.application.purchase.PurchaseEventPublisher;
 import com.event.producer.application.purchase.PurchaseService;
 import com.event.producer.application.transaction.TransactionService;
 import com.event.producer.application.user.UserService;
 import com.event.producer.application.user.UserStatusCache;
 import com.event.producer.domain.movement.MovementRepository;
+import com.event.producer.domain.purchase.PurchaseRepository;
 import com.event.producer.domain.transaction.TransactionRepository;
 import com.event.producer.domain.user.UserRepository;
 import org.springframework.context.annotation.Bean;
@@ -44,8 +44,8 @@ class ServiceConfig {
     }
 
     @Bean
-    PurchaseService purchaseService(PurchaseEventPublisher publisher, Clock clock) {
-        return new PurchaseService(publisher, clock);
+    PurchaseService purchaseService(PurchaseRepository repository, Clock clock) {
+        return new PurchaseService(repository, clock);
     }
 
     @Bean

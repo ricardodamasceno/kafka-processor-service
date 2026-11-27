@@ -36,7 +36,8 @@ class KafkaErrorHandlingConfig {
                 topics.transactionsCdcEvents(), topics.transactionsCdcEventsDlq(),
                 topics.transactionsCreate(), topics.transactionsCreateDlq(),
                 topics.transactionsUpdate(), topics.transactionsUpdateDlq(),
-                topics.purchasesDecision(), topics.purchasesDecisionDlq());
+                topics.purchasesDecision(), topics.purchasesDecisionDlq(),
+                topics.purchasesCdcEvents(), topics.purchasesCdcEventsDlq());
 
         // A negative partition lets Kafka choose it from the key, so the DLQ may have fewer partitions than the source.
         DeadLetterPublishingRecoverer recoverer = new DeadLetterPublishingRecoverer(
@@ -45,7 +46,9 @@ class KafkaErrorHandlingConfig {
         ConsumerRecordRecoverer loggingRecoverer = (record, exception) -> {
             log.warn("Message sent to {}: topic {}, partition {}, offset {}, key {}, cause {}",
                     dlqBySourceTopic.get(record.topic()), record.topic(), record.partition(), record.offset(),
-                    record.key(), rootCause(exception));
+                    // The changes of the purchases are keyed by card token, which is not logged
+                    record.topic().equals(topics.purchasesCdcEvents()) ? "(hidden)" : record.key(),
+                    rootCause(exception));
             recoverer.accept(record, exception);
         };
 

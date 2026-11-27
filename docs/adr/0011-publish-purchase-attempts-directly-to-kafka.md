@@ -1,6 +1,6 @@
 # 0011. Publish purchase attempts directly to Kafka
 
-- Status: Accepted
+- Status: Superseded by [0015](0015-save-purchases-and-keep-the-first-decision.md)
 - Date: 2026-11-26
 
 ## Context

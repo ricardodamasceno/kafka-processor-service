@@ -3,6 +3,7 @@ package com.event.producer.adapter.messaging.purchase;
 import com.event.producer.adapter.messaging.KafkaMessageSender;
 import com.event.producer.adapter.messaging.MessagingProperties;
 import com.event.producer.domain.purchase.Purchase;
+import com.event.producer.domain.purchase.PurchaseStatus;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -26,9 +27,9 @@ class PurchaseKafkaPublisherTest {
         MessagingProperties properties = new MessagingProperties(Duration.ofSeconds(5),
                 new MessagingProperties.Retry(3, Duration.ofSeconds(1)),
                 new MessagingProperties.Topics("cdc", "cdc-dlq", "create", "create-dlq", "update", "update-dlq",
-                        "purchases", "decisions", "decisions-dlq"));
+                        "purchases", "decisions", "decisions-dlq", "purchases-dlq", "purchases-cdc", "purchases-cdc-dlq"));
         Purchase purchase = new Purchase(UUID.randomUUID(), UUID.randomUUID(), "tok_abc", new BigDecimal("10.00"),
-                Instant.parse("2026-11-26T12:00:00Z"));
+                Instant.parse("2026-11-26T12:00:00Z"), PurchaseStatus.PENDING);
 
         new PurchaseKafkaPublisher(sender, properties).publish(purchase);
 

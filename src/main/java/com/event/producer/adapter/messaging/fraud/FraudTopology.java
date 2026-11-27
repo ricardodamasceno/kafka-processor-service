@@ -7,7 +7,9 @@ import com.event.producer.domain.fraud.FraudRules;
 import org.apache.kafka.common.serialization.Serde;
 import org.apache.kafka.common.serialization.Serdes;
 import org.apache.kafka.streams.StreamsBuilder;
+import org.apache.kafka.streams.kstream.Branched;
 import org.apache.kafka.streams.kstream.Consumed;
+import org.apache.kafka.streams.kstream.KStream;
 import org.apache.kafka.streams.kstream.Produced;
 import org.apache.kafka.streams.state.Stores;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,7 +19,8 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The stream of the fraud analysis: purchase attempts go in, a processor keeps the recent attempts of each card in
- * a state store, and a decision for each purchase goes out. Spring starts the stream with the settings of {@code spring.kafka.streams}.
+ * a state store, and a decision for each purchase goes out. A message that cannot be analysed goes to the dead
+ * letter queue instead. Spring starts the stream with the settings of {@code spring.kafka.streams}.
  */
 @Configuration
 @EnableKafkaStreams
@@ -35,9 +38,22 @@ class FraudTopology {
         // Built here so that limits that make no sense stop the application at startup
         FraudRules rules = new FraudRules(fraud.reviewAbove(), fraud.blockAbove());
 
-        builder.stream(messaging.topics().purchasesCreate(), Consumed.with(Serdes.String(), Serdes.String()))
-                .process(() -> new CardAttemptsProcessor(codec, fraud.window(), rules), CardAttemptsProcessor.STORE)
-                .to(messaging.topics().purchasesDecision(), Produced.with(Serdes.String(), Serdes.String()));
+        PurchaseAttemptReader reader = new PurchaseAttemptReader(codec);
+        Produced<String, String> asText = Produced.with(Serdes.String(), Serdes.String());
+
+        KStream<String, String> purchases = builder.stream(
+                messaging.topics().purchasesCreate(), Consumed.with(Serdes.String(), Serdes.String()));
+
+        // Each message takes one of the two paths: the first branch that matches, or the default one
+        purchases.split()
+                .branch((cardToken, payload) -> reader.read(cardToken, payload).isEmpty(),
+                        Branched.withConsumer(invalid -> invalid
+                                .processValues(DeadLetterHeadersProcessor::new)
+                                .to(messaging.topics().purchasesCreateDlq(), asText)))
+                .defaultBranch(Branched.withConsumer(valid -> valid
+                        .process(() -> new CardAttemptsProcessor(codec, reader, fraud.window(), rules),
+                                CardAttemptsProcessor.STORE)
+                        .to(messaging.topics().purchasesDecision(), asText)));
     }
 
     /** How the value of the store is written, both on disk and in the changelog: JSON. */

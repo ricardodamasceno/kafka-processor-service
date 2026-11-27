@@ -3,7 +3,7 @@ package com.event.producer.application.purchase;
 import com.event.producer.domain.purchase.Purchase;
 
 /**
- * Outbound port: how the application announces a purchase attempt.
+ * Outbound port: how a purchase attempt is sent to the fraud analysis.
  * The Kafka implementation lives in {@code adapter.messaging.purchase}.
  */
 public interface PurchaseEventPublisher {
